@@ -21,6 +21,8 @@ inductive Expr
   | const (n : Int64)
   | un (op : UnOp) (e : Expr)
   | bin (op : BinOp) (left right : Expr)
+  /-- Select one of two total expressions by the sign bit of the test. -/
+  | selectNegative (test yes no : Expr)
 
 def UnOp.eval : UnOp → Int64 → Int64
   | neg => (-·)
@@ -38,6 +40,7 @@ def Expr.eval : Expr → Int64
   | const n => n
   | un op e => op.eval e.eval
   | bin op left right => op.eval left.eval right.eval
+  | selectNegative test yes no => if test.eval.toBitVec.msb then yes.eval else no.eval
 
 /-! ## Instructions -/
 
@@ -90,6 +93,9 @@ def Expr.code : Expr → Code
   | const n => [movImm rax n.toBitVec]
   | un op e => e.code ++ [op.instr rax]
   | bin op left right => right.code ++ [push rax] ++ left.code ++ [pop rcx, op.instr rax rcx]
+  | selectNegative test yes no =>
+    no.code ++ [push rax] ++ yes.code ++ [push rax] ++ test.code ++
+      [mov rdx rax, pop rcx, pop rax] ++ ifNegative rdx [mov rax rcx]
 
 def movChar (dst : Gpr) (c : Char) : Instr := movImm dst (.ofNat 64 c.toNat)
 def pushChar (c : Char) : Code := [movChar rdx c, push rdx]

@@ -31,6 +31,23 @@ theorem Ends.expr {e : Expr} (rsp : g.get .rsp = pointer stack)
     exact ihRight rsp (by omega) fun g rsp second => .push second rsp (by omega) <|
       ihLeft rfl (by simp; omega) fun g rsp first => .pop rsp <| .binary <|
         k _ rfl (by erw [first]; rfl)
+  | selectNegative test yes no ihTest ihYes ihNo =>
+    simp only [Expr.code, List.append_assoc, assemble_append, List.length_append] at room ⊢
+    have : (assemble [Demo.push .rax]).length = 1 := by decide +kernel
+    refine ihNo rsp (by omega) fun _ rsp n => .push n rsp (by omega) <|
+      ihYes rfl (by simp; omega) fun _ rsp y => .push y rsp (by simp; omega) <|
+      ihTest rfl (by simp; omega) fun g rsp t => .mov <| .pop rsp <| .pop rfl <|
+        .ifNegative (fun neg => .mov <| k _ rfl ?_) (fun pos => k _ rfl ?_)
+    · change (g.get .rax).msb = true at neg
+      rw [t] at neg
+      change test.eval.toBitVec.msb = true at neg
+      rw [Expr.eval, neg]
+      rfl
+    · change (g.get .rax).msb = false at pos
+      rw [t] at pos
+      change test.eval.toBitVec.msb = false at pos
+      rw [Expr.eval, pos]
+      rfl
 
 def word (c : Char) : U64 := .ofNat 64 c.toNat
 
@@ -143,6 +160,9 @@ theorem encodes_program {e : Expr} : (program e).all encodes = true := by
     | un op | bin op =>
       simp only [Expr.code, List.all_append, *]
       cases op <;> decide +kernel
+    | selectNegative =>
+      simp only [Expr.code, List.all_append, *]
+      decide +kernel
   simp only [program, List.all_append, code]
   decide +kernel
 
