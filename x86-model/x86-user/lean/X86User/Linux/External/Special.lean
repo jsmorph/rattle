@@ -68,9 +68,9 @@ def unshare (kinds : U64) (world : M U64) : M U64 := do
 /-- If no kind is `given`, the model first asks for it, with a third argument of 1. Going on with a
 function of the vDSO after joining a time namespace is undefined. Only the sole user of an address
 space can join one. -/
-def setns (i : Nat) (fd given : U64) : M U64 := do
-  let kinds ← (if given == 0#64 then external i .setns [fd, given, 1#64] else pure given)
-  let result ← unshare kinds (external i .setns [fd, given, 0#64])
+def setns (i : Nat) (fd requested : U64) : M U64 := do
+  let kinds ← (if requested == 0#64 then external i .setns [fd, requested, 1#64] else pure requested)
+  let result ← unshare kinds (external i .setns [fd, requested, 0#64])
   when (has kinds CLONE_NEWTIME) (modifyState fun x =>
     { x with interruptedVdso := if x.mmUsers.length == 1 then [] else x.interruptedVdso })
   pure result
